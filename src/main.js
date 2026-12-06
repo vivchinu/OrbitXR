@@ -49,7 +49,7 @@ const hudEl = document.getElementById('desktop-hud');
 const scene = new THREE.Scene();
 scene.background = BG;
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.01, 200);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.02, 500);
 camera.position.set(0, 1.42, -0.18);
 
 const tracker = new ISSTracker();
@@ -92,7 +92,10 @@ const placer = new HitTestPlacer({
 const hands = new HandTracking({ renderer, scene });
 
 const rocket = new Rocket({ padAnchor: sceneManager.pad.anchor, earthGroup: sceneManager.earthGroup, scene, effects, audio });
-rocket.onModelLoaded = () => sceneManager.refreshFaders();
+rocket.onModelLoaded = () => {
+  sceneManager.refreshFaders();
+  hardenScene();
+};
 
 // ── Input ───────────────────────────────────────────────────────────────────
 const poke = new PokeInteractor({ audio });
@@ -135,6 +138,8 @@ const wristMenu = new WristMenu({
   onReset: () => resetScene(),
   onRecenter: () => recenter(),
   onToggleHints: () => hints.toggle(),
+  onToggleUI: () => toggleUI(),
+  onToggleMission: () => toggleMission(),
 });
 poke.addPanel(wristMenu);
 
@@ -154,16 +159,62 @@ const controlConsole = new ControlConsole({
     jumpToWindow: () => jumpToWindow(),
     autoLaunch: () => autoLaunch(),
     toggleMenu: () => toggleConsoleMenu(),
+    toggleMission: () => toggleMission(),
     reset: () => resetScene(),
   },
   getState: () => {
     const st = simClock.getState();
-    return { view: sm.state === AppState.AIMING ? 'PAD_VIEW' : sm.state, speed: st.speed, paused: st.paused, isLive: st.isLive, site: sceneManager.selectedSiteId, telemetry: telemetryLines() };
+    return { view: sm.state === AppState.AIMING ? 'PAD_VIEW' : sm.state, speed: st.speed, paused: st.paused, isLive: st.isLive, site: sceneManager.selectedSiteId, hasMission: !!report.result, missionVisible: report.visible, telemetry: telemetryLines() };
   },
 });
-scene.add(controlConsole.group);
+scene.add(controlConsole.group, controlConsole.pill.group);
 poke.addPanel(controlConsole);
+poke.addPanel(controlConsole.pill);
+
+/** H key / wrist menu: XR → console ⇄ SHOW UI pill; desktop → HUD + table panels. */
+function toggleUI() {
+  if (xr.isPresenting) {
+    if (controlConsole.visible || controlConsole.pill.visible) controlConsole.toggleHidden();
+    else controlConsole.placeInFront(camera);
+    return;
+  }
+  uiHidden = !uiHidden;
+  hudEl.style.display = uiHidden ? 'none' : '';
+  uiRoot.visible = !uiHidden;
+}
+let uiHidden = false;
+
+/** MISSION toggle: reopen / hide the report whenever a mission result exists. */
+function toggleMission() {
+  if (!report.toggle()) return;
+  if (xr.isPresenting) {
+    // float it just above the console, facing the user
+    _consoleMenuPos.set(0, controlConsole.height / 2 + 0.2, 0.03);
+    report.group.position.copy(controlConsole.group.localToWorld(_consoleMenuPos));
+    uiRoot.worldToLocal(report.group.position);
+  }
+}
+
+/** Nothing scaled, animated or GLB-loaded may vanish to frustum culling; glows never write depth. */
+function hardenScene() {
+  scene.traverse((o) => {
+    o.frustumCulled = false;
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      if (m.blending === THREE.AdditiveBlending || (m.userData.fadeBase ? m.userData.fadeBase.transparent : m.transparent)) {
+        if (m.depthWrite) {
+          m.depthWrite = false;
+          m.needsUpdate = true;
+        }
+        if (o.renderOrder === 0) o.renderOrder = m.blending === THREE.AdditiveBlending ? 20 : 10;
+      }
+    }
+  });
+}
 const panels = [calendar, timePanel, sitePicker, windowMeter, hints, report, infoCard, wristMenu, controlConsole];
+hardenScene();
+setTimeout(hardenScene, 4000); // after iss.glb / launchpad.glb have streamed in
+setTimeout(hardenScene, 10000);
 
 const _consoleMenuPos = new THREE.Vector3();
 function toggleConsoleMenu() {
@@ -188,7 +239,7 @@ poke.addObject(sceneManager.solar.sun, () => infoCard.show('Sun', sceneManager.s
 poke.addObject(sceneManager.iss.group, () => infoCard.show('ISS', sceneManager.iss.group), 0.025);
 sitePicker.registerPins(poke, sceneManager.earth.pins);
 
-const gestures = new GestureManager({ hands, poke, zoom, slingshot, sceneManager, wristMenu, placer });
+const gestures = new GestureManager({ hands, poke, zoom, slingshot, sceneManager, wristMenu, placer, controlConsole, camera });
 
 // ── Mission flow: AIMING → LAUNCHING → EVALUATING → SUCCESS | FAIL → EARTH_VIEW ──
 let mission = null;
@@ -232,7 +283,7 @@ function finishEvaluation(m) {
 
 function clearMission() {
   mission = null;
-  report.hide();
+  report.clear();
   rocket.reset();
   slingshot.reset();
   sceneManager.rings.clearPayloadTrajectory();
@@ -261,7 +312,7 @@ function recenter() {
   infoCard.hide();
   sceneManager.resetPlacement();
   placer.reset();
-  controlConsole.visible = false;
+  controlConsole.hideAll();
   if (!xr.isPresenting) placer.place(null);
 }
 
@@ -324,7 +375,7 @@ controls.target.set(TABLE.x, TABLE.y + EARTH_CENTER.y, TABLE.z);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.minDistance = 0.15;
-controls.maxDistance = 4;
+controls.maxDistance = 12;
 controls.update();
 
 function makeStarfield() {
@@ -403,7 +454,7 @@ function onXRStart(session) {
   sceneManager.worldGroup.scale.setScalar(XR_SCENE_SCALE);
   wristMenu.group.scale.setScalar(XR_UI_SCALE);
   infoCard.group.scale.setScalar(XR_UI_SCALE / XR_SCENE_SCALE);
-  controlConsole.visible = false;
+  controlConsole.hideAll();
   clearMission();
   sceneManager.resetPlacement();
   placer.onSessionStart(session);
@@ -419,7 +470,7 @@ function onXREnd() {
   sceneManager.worldGroup.scale.setScalar(1);
   wristMenu.group.scale.setScalar(1);
   infoCard.group.scale.setScalar(1);
-  controlConsole.visible = false;
+  controlConsole.hideAll();
   clearMission();
   sceneManager.resetPlacement();
   placer.reset();
@@ -528,8 +579,9 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'g') autoLaunch();
   else if (k === 'l') simClock.snapToLive();
   else if (k === 'c') calendar.visible = !calendar.visible;
-  else if (k === 'm') toggleDesktopMenu();
-  else if (k === 'h') hints.toggle();
+  else if (k === 'm') toggleMission();
+  else if (k === 'n') toggleDesktopMenu();
+  else if (k === 'h') toggleUI();
   else if (k === '+' || k === '=') zoom.zoomIn();
   else if (k === '-') zoom.zoomOut();
   else if (k === '[' || k === ']') {
@@ -593,7 +645,8 @@ function buildHud() {
   const demoRow = row('DEMO');
   button(demoRow, 'WINDOW', 'Jump to 2 min before the next green Kennedy window (W)', () => jumpToWindow());
   button(demoRow, 'AUTO-LAUNCH', 'Aim at the ideal azimuth, 410 km, and launch (G)', () => autoLaunch());
-  button(demoRow, 'MENU', 'Wrist menu (M)', () => toggleDesktopMenu());
+  button(demoRow, 'MISSION', 'Show / hide mission report (M)', () => toggleMission());
+  button(demoRow, 'MENU', 'Wrist menu (N)', () => toggleDesktopMenu());
   button(demoRow, 'RESET', 'Reset scene (R)', () => resetScene());
 
   const telemetry = document.createElement('div');

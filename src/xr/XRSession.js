@@ -76,6 +76,11 @@ export class XRSession {
       session.addEventListener('end', this._onEnd);
       await this.renderer.xr.setSession(session);
       this.session = session;
+      try {
+        session.updateRenderState({ depthNear: 0.02, depthFar: 500 });
+      } catch (e) {
+        console.info(`[XRSession] depth range not applied: ${e.message}`);
+      }
       if (this.button) this.button.textContent = 'Exit AR';
       this._setBadge('AR session live', 'ok');
       this.onSessionStart(session);

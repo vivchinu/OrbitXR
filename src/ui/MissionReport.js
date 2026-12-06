@@ -7,6 +7,21 @@ export class MissionReport extends Panel {
     super({ width: 0.4, height: 0.27, name: 'missionReport' });
     this.addButton({ id: 'retry', label: '↻ Retry Launch', x: 8, y: this.hmm - 26, w: 120, h: 18, size: 0.38, onPress: () => onRetry?.() });
     this.addButton({ id: 'back', label: '🌍 Back to Earth', x: this.wmm - 128, y: this.hmm - 26, w: 120, h: 18, size: 0.38, onPress: () => onBack?.() });
+    this.addButton({ id: 'hide', label: '✕ HIDE', x: this.wmm - 64, y: 4, w: 58, h: 15, size: 0.42, onPress: () => this.hide(), accent: UI.red });
+    this.result = null;
+    this.visible = false;
+  }
+
+  /** MISSION toggle (console / HUD / M key / wrist menu): reopen or hide whenever a result exists. */
+  toggle() {
+    if (!this.result) return false;
+    this.visible = !this.visible;
+    this.dirty = true;
+    return this.visible;
+  }
+
+  /** Mission cleared: nothing left to reopen. */
+  clear() {
     this.result = null;
     this.visible = false;
   }
@@ -25,7 +40,7 @@ export class MissionReport extends Panel {
     const r = this.result;
     if (!r) return;
     const ok = r.success;
-    this.text(ctx, ok ? 'MISSION SUCCESS · DOCKED WITH ISS' : 'MISSION FAILED', 8, 16, { size: 9, weight: 800, color: ok ? UI.green : UI.red });
+    this.text(ctx, ok ? 'MISSION SUCCESS · DOCKED WITH ISS' : 'MISSION FAILED', 8, 16, { size: 8.2, weight: 800, color: ok ? UI.green : UI.red });
     this.text(ctx, `${r.report.siteName} · ${r.report.date.toISOString().replace('T', ' ').slice(0, 19)} UTC`, 8, 27, { size: 4.4, color: UI.dim, mono: true });
     let y = 42;
     for (const c of r.checks) {

@@ -7,13 +7,15 @@ const _p = new THREE.Vector3();
 const _c = new THREE.Vector3();
 
 export class WristMenu extends Panel {
-  constructor({ scene, camera, onReset, onRecenter, onToggleHints }) {
-    super({ width: 0.12, height: 0.075, name: 'wristMenu' });
+  constructor({ scene, camera, onReset, onRecenter, onToggleHints, onToggleUI, onToggleMission }) {
+    super({ width: 0.12, height: 0.115, name: 'wristMenu' });
     this.camera = camera;
     const bw = this.wmm - 8;
     this.addButton({ id: 'reset', label: '⟲ Reset Scene', x: 4, y: 12, w: bw, h: 17, size: 0.36, onPress: () => onReset?.() });
     this.addButton({ id: 'recenter', label: '⌖ Recenter AR', x: 4, y: 32, w: bw, h: 17, size: 0.36, onPress: () => onRecenter?.() });
     this.addButton({ id: 'hints', label: '💡 Toggle Hints', x: 4, y: 52, w: bw, h: 17, size: 0.36, onPress: () => onToggleHints?.() });
+    this.addButton({ id: 'ui', label: '▣ Show / Hide UI', x: 4, y: 72, w: bw, h: 17, size: 0.36, onPress: () => onToggleUI?.() });
+    this.addButton({ id: 'mission', label: '🛰 Mission Report', x: 4, y: 92, w: bw, h: 17, size: 0.36, onPress: () => onToggleMission?.() });
     scene.add(this.group);
     this.visible = false;
     this.pinned = false; // desktop: shown at a fixed spot via the M key / HUD button

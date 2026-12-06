@@ -13,6 +13,18 @@ const X0 = 84;
 const _p = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+const _l = new THREE.Vector3();
+const BAR_W = 0.42;
+const BAR_H = 0.022;
+
+/** Small floating pill that brings the console back. */
+export class ShowUIPill extends Panel {
+  constructor({ onShow }) {
+    super({ width: 0.15, height: 0.05, name: 'showUiPill' });
+    this.addButton({ id: 'show', label: '◉ SHOW UI', x: 5, y: 6, w: 140, h: 38, size: 0.42, onPress: () => onShow(), accent: UI.cyan });
+    this.visible = false;
+  }
+}
 
 export class ControlConsole extends Panel {
   /**
@@ -55,14 +67,63 @@ export class ControlConsole extends Panel {
       LAUNCH_SITE_IDS.map((id) => [id, SITE_SHORT[id], 98, () => actions.selectSite(id)]),
     );
     this.demoBtns = row('DEMO', 24 + 3 * (ROW_H + 10), [
-      ['window', 'WINDOW', 124, () => actions.jumpToWindow(), { accent: UI.green }],
-      ['auto', 'AUTO-LAUNCH', 156, () => actions.autoLaunch(), { accent: UI.amber }],
-      ['menu', 'MENU', 112, () => actions.toggleMenu()],
-      ['reset', 'RESET', 112, () => actions.reset(), { accent: UI.red }],
+      ['window', 'WINDOW', 104, () => actions.jumpToWindow(), { accent: UI.green }],
+      ['auto', 'AUTO-LAUNCH', 132, () => actions.autoLaunch(), { accent: UI.amber }],
+      ['mission', 'MISSION', 100, () => actions.toggleMission(), { accent: UI.cyan }],
+      ['menu', 'MENU', 84, () => actions.toggleMenu()],
+      ['reset', 'RESET', 90, () => actions.reset(), { accent: UI.red }],
     ]);
+    this.addButton({ id: 'hide', label: '✕ HIDE', x: this.wmm - 96, y: 3, w: 90, h: 17, size: 0.5, onPress: () => this.setHidden(true), accent: UI.red });
+
+    // Glowing grab bar above the top edge: pinch (index or middle) to drag the console anywhere.
+    this.bar = new THREE.Mesh(
+      new THREE.PlaneGeometry(BAR_W, BAR_H),
+      new THREE.MeshBasicMaterial({ color: 0x22e6ff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    );
+    this.bar.position.set(0, this.height / 2 + 0.028, 0);
+    this.bar.renderOrder = 31;
+    this.bar.frustumCulled = false;
+    this.group.add(this.bar);
+
+    this.pill = new ShowUIPill({ onShow: () => this.setHidden(false) });
+    this.hidden = false;
     this.telemetry = [];
     this.next = 0;
     this.visible = false;
+  }
+
+  /** Hide → console (and its poke colliders) off, SHOW UI pill on at the lower-left. */
+  setHidden(h) {
+    this.hidden = h;
+    if (h) {
+      _l.set(-this.width / 2 - 0.04, -this.height / 2 - 0.05, 0.02);
+      this.group.localToWorld(_l);
+      this.pill.group.position.copy(_l);
+      this.pill.group.quaternion.copy(this.group.quaternion);
+    }
+    this.visible = !h;
+    this.pill.visible = h;
+  }
+
+  toggleHidden() {
+    this.setHidden(!this.hidden);
+  }
+
+  /** True when a fingertip (world) is on the grab bar. */
+  isGrabPoint(worldPos) {
+    _l.copy(worldPos);
+    this.bar.worldToLocal(_l);
+    const s = this.group.scale.x || 1;
+    return Math.abs(_l.x) < BAR_W / 2 + 0.02 && Math.abs(_l.y) < BAR_H / 2 + 0.025 && Math.abs(_l.z) * s < 0.06;
+  }
+
+  /** On release: yaw toward the viewer with the comfortable 25° tilt. */
+  faceCamera(camera) {
+    camera.getWorldPosition(_p);
+    _d.subVectors(_p, this.group.position);
+    _d.y = 0;
+    if (_d.lengthSq() < 1e-6) return;
+    this.group.rotation.set(-THREE.MathUtils.degToRad(25), Math.atan2(_d.x, _d.z), 0, 'YXZ');
   }
 
   drawContent(ctx) {
@@ -73,7 +134,7 @@ export class ControlConsole extends Panel {
     ctx.fillRect(10, y0 - 6, this.wmm - 20, 0.6);
     this.telemetry.forEach((line, i) => {
       const color = i === 0 && /GREEN/.test(line) ? UI.green : i === 0 && /AMBER/.test(line) ? UI.amber : i === 0 && /RED/.test(line) ? UI.red : UI.ink;
-      this.text(ctx, line, 12, y0 + 12 + i * 15, { size: 10.5, mono: true, weight: 600, color });
+      this.text(ctx, line, 12, y0 + 12 + i * 15, { size: 7.5, mono: true, weight: 600, color });
     });
   }
 
@@ -87,10 +148,21 @@ export class ControlConsole extends Panel {
     this.group.position.copy(_p).addScaledVector(_d, 0.6);
     this.group.position.y -= 0.42;
     this.group.rotation.set(-THREE.MathUtils.degToRad(25), Math.atan2(-_d.x, -_d.z), 0, 'YXZ');
+    this.hidden = false;
     this.visible = true;
+    this.pill.visible = false;
+  }
+
+  /** Leave XR / reset: everything off. */
+  hideAll() {
+    this.hidden = false;
+    this.visible = false;
+    this.pill.visible = false;
   }
 
   update(now) {
+    this.pill.update(now);
+    if (this.visible) this.bar.material.opacity = 0.55 + 0.25 * Math.sin(now * 0.004);
     if (this.visible && now > this.next) {
       this.next = now + 200;
       const s = this.getState();
@@ -104,6 +176,10 @@ export class ControlConsole extends Panel {
         } else b.active = !s.isLive && speeds[s.speed] === b.id;
       }
       for (const b of this.siteBtns) b.active = b.id === s.site;
+      for (const b of this.demoBtns) if (b.id === 'mission') {
+        b.disabled = !s.hasMission;
+        b.active = s.missionVisible;
+      }
       this.telemetry = s.telemetry;
       this.dirty = true;
     }

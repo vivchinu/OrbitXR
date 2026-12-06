@@ -228,7 +228,9 @@ export class SceneManager {
     const date = this.clock.now();
 
     const k = 1 - Math.exp(-dtSec * TRANSITION_RATE);
+    if (!Number.isFinite(this.targetLevel)) this.targetLevel = 1;
     this.level += (this.targetLevel - this.level) * k;
+    if (!Number.isFinite(this.level)) this.level = this.targetLevel; // a view always stays visible
     if (Math.abs(this.targetLevel - this.level) < 1e-4) this.level = this.targetLevel;
     const L = this.level;
     const wSolar = 1 - band(0.15, 0.85, L);
