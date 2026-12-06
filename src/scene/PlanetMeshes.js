@@ -94,9 +94,12 @@ const SPHERE_VERT = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vObjNormal;
 varying vec3 vWorldPos;
+uniform vec3 uSunDir;
+varying vec3 vSunW;
 varying vec3 vWorldNormal;
 void main() {
   vUv = uv;
+  vSunW = mat3(modelMatrix) * uSunDir;
   vObjNormal = normalize(position);
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
@@ -119,6 +122,7 @@ varying vec2 vUv;
 varying vec3 vObjNormal;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+varying vec3 vSunW;
 ${NOISE_GLSL}
 void main() {
   vec3 n = normalize(vObjNormal);
@@ -160,7 +164,7 @@ void main() {
 
   // Day / night terminator lighting
   vec3 N = normalize(vWorldNormal);
-  vec3 L = normalize(mat3(modelMatrix) * uSunDir);
+  vec3 L = normalize(vSunW);
   vec3 V = normalize(cameraPosition - vWorldPos);
   float ndl = dot(N, L);
   float dayAmt = smoothstep(-0.12, 0.2, ndl);
@@ -192,6 +196,7 @@ varying vec2 vUv;
 varying vec3 vObjNormal;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+varying vec3 vSunW;
 ${NOISE_GLSL}
 void main() {
   vec3 n = normalize(vObjNormal);
@@ -207,7 +212,7 @@ void main() {
     cover = smoothstep(0.52, 0.78, c * band + 0.18);
   }
   vec3 N = normalize(vWorldNormal);
-  vec3 L = normalize(mat3(modelMatrix) * uSunDir);
+  vec3 L = normalize(vSunW);
   float ndl = dot(N, L);
   float day = smoothstep(-0.15, 0.25, ndl);
   vec3 col = vec3(1.0) * (0.06 + 1.05 * max(ndl, 0.0));
@@ -224,10 +229,11 @@ uniform float uOpacity;
 varying vec3 vObjNormal;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+varying vec3 vSunW;
 void main() {
   vec3 N = normalize(vWorldNormal);
   vec3 V = normalize(cameraPosition - vWorldPos);
-  vec3 L = normalize(mat3(modelMatrix) * uSunDir);
+  vec3 L = normalize(vSunW);
   float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);
   float sunlit = smoothstep(-0.4, 0.45, dot(N, L));
   vec3 col = mix(vec3(0.18, 0.45, 1.0), vec3(0.55, 0.85, 1.0), fres);
@@ -244,6 +250,7 @@ uniform float uOpacity;
 varying vec3 vObjNormal;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+varying vec3 vSunW;
 ${NOISE_GLSL}
 void main() {
   vec3 n = normalize(vObjNormal);
