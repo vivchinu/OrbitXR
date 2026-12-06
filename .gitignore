@@ -3,3 +3,5 @@ dist/
 .verify-active
 .DS_Store
 .env*
+
+.vercel
