@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 
 export const POKE_DEBOUNCE_MS = 300;
-const PANEL_FRONT_M = 0.012;
-const PANEL_BACK_M = -0.02;
+const PANEL_FRONT_M = 0.02;
+const PANEL_BACK_M = -0.03;
 
 const _local = new THREE.Vector3();
 const _wp = new THREE.Vector3();

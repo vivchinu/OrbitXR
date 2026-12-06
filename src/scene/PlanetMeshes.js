@@ -774,13 +774,13 @@ export class PadHorizon {
 
     // Launch pad marker (unscaled, meters)
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x22e6ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    this.padRing = new THREE.Mesh(new THREE.RingGeometry(0.032, 0.036, 64).rotateX(-Math.PI / 2), ringMat);
-    this.padRing.position.y = 0.0015;
+    this.padRing = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.093, 64).rotateX(-Math.PI / 2), ringMat);
+    this.padRing.position.y = 0.0065;
     const deck = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.03, 0.004, 32),
+      new THREE.CylinderGeometry(0.075, 0.08, 0.006, 40),
       new THREE.MeshStandardMaterial({ color: 0x6d7178, roughness: 0.85, metalness: 0.1, transparent: true }),
     );
-    deck.position.y = 0.002;
+    deck.position.y = 0.003;
     this.anchor.add(deck, this.padRing);
     this.light = new THREE.DirectionalLight(0xfff3e0, 0);
     this.group.add(this.light, this.light.target);

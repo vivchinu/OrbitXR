@@ -33,11 +33,15 @@ import { InfoCard } from './ui/InfoCard.js';
 import { WindowMeter } from './ui/WindowMeter.js';
 import { MissionReport } from './ui/MissionReport.js';
 import { WristMenu, HintStrip } from './ui/WristMenu.js';
+import { ControlConsole } from './ui/ControlConsole.js';
 
 const BASE = (import.meta.env.BASE_URL ?? '/').replace(/\/?$/, '/');
 const BG = new THREE.Color(0x04070f);
 const TABLE = new THREE.Vector3(0, DEFAULT_TABLE_HEIGHT_M, -DEFAULT_TABLE_DISTANCE_M);
 const DEMO_ALT_KM = 410;
+/** AR room scale: Earth 0.40 m → 0.68 m, Solar View ~2.2 m wide, ISS ~6.5 cm. */
+const XR_SCENE_SCALE = 1.7;
+const XR_UI_SCALE = 1.9;
 
 // ── Core objects ────────────────────────────────────────────────────────────
 const appEl = document.getElementById('app');
@@ -80,11 +84,14 @@ const placer = new HitTestPlacer({
   renderer,
   scene,
   worldGroup: sceneManager.worldGroup,
-  onPlace: () => sceneManager.onPlaced(),
+  onPlace: () => {
+    sceneManager.onPlaced();
+    if (xr.isPresenting) controlConsole.placeInFront(camera);
+  },
 });
 const hands = new HandTracking({ renderer, scene });
 
-const rocket = new Rocket({ padAnchor: sceneManager.pad.anchor, earthGroup: sceneManager.earthGroup, effects, audio });
+const rocket = new Rocket({ padAnchor: sceneManager.pad.anchor, earthGroup: sceneManager.earthGroup, scene, effects, audio });
 rocket.onModelLoaded = () => sceneManager.refreshFaders();
 
 // ── Input ───────────────────────────────────────────────────────────────────
@@ -130,7 +137,50 @@ const wristMenu = new WristMenu({
   onToggleHints: () => hints.toggle(),
 });
 poke.addPanel(wristMenu);
-const panels = [calendar, timePanel, sitePicker, windowMeter, hints, report, infoCard, wristMenu];
+
+// XR mission console: every desktop HUD row as big poke-able buttons + live telemetry
+const controlConsole = new ControlConsole({
+  actions: {
+    setView: (v) => setView(v),
+    zoomIn: () => zoom.zoomIn(),
+    zoomOut: () => zoom.zoomOut(),
+    setSpeed: (s) => {
+      simClock.setSpeed(s);
+      if (simClock.paused) simClock.togglePause();
+    },
+    live: () => simClock.snapToLive(),
+    togglePause: () => simClock.togglePause(),
+    selectSite: (id) => selectSite(id),
+    jumpToWindow: () => jumpToWindow(),
+    autoLaunch: () => autoLaunch(),
+    toggleMenu: () => toggleConsoleMenu(),
+    reset: () => resetScene(),
+  },
+  getState: () => {
+    const st = simClock.getState();
+    return { view: sm.state === AppState.AIMING ? 'PAD_VIEW' : sm.state, speed: st.speed, paused: st.paused, isLive: st.isLive, site: sceneManager.selectedSiteId, telemetry: telemetryLines() };
+  },
+});
+scene.add(controlConsole.group);
+poke.addPanel(controlConsole);
+const panels = [calendar, timePanel, sitePicker, windowMeter, hints, report, infoCard, wristMenu, controlConsole];
+
+const _consoleMenuPos = new THREE.Vector3();
+function toggleConsoleMenu() {
+  _consoleMenuPos.set(0.42, 0.12, 0.02);
+  controlConsole.group.localToWorld(_consoleMenuPos);
+  wristMenu.togglePinned(_consoleMenuPos);
+}
+
+function telemetryLines() {
+  const st = simClock.getState();
+  const a = windowMeter.align;
+  const iss = getIssState();
+  return [
+    `${st.iso.replace('T', ' ').slice(0, 19)} UTC · ${st.paused ? 'PAUSED' : `${st.speed}×`}${st.isLive ? ' LIVE' : ''} · ${sm.state} · ${a?.reachable ? `WINDOW ${a.status} ΔΩ ${a.deltaRaanDeg.toFixed(2)}°` : 'WINDOW —'}`,
+    iss ? `ISS ${iss.latDeg.toFixed(2)}°, ${iss.lonDeg.toFixed(2)}° · ${iss.altitudeKm.toFixed(1)} km · i ${iss.inclinationDeg.toFixed(2)}° · Ω ${iss.raanDeg.toFixed(2)}°${iss.isApprox ? ' (APPROX.)' : ''}` : 'ISS —',
+  ];
+}
 
 // Poke-able bodies: planets, Sun, ISS (info cards) and globe pins (site select)
 for (const [name, mesh] of sceneManager.solar.bodies) poke.addObject(mesh, () => infoCard.show(name, mesh), (SOLAR_VIEW_RADII[name] ?? 0.01) * 1.8);
@@ -211,6 +261,7 @@ function recenter() {
   infoCard.hide();
   sceneManager.resetPlacement();
   placer.reset();
+  controlConsole.visible = false;
   if (!xr.isPresenting) placer.place(null);
 }
 
@@ -349,6 +400,10 @@ function onXRStart(session) {
   hudEl.style.display = 'none';
   wristMenu.pinned = false;
   wristMenu.visible = false;
+  sceneManager.worldGroup.scale.setScalar(XR_SCENE_SCALE);
+  wristMenu.group.scale.setScalar(XR_UI_SCALE);
+  infoCard.group.scale.setScalar(XR_UI_SCALE / XR_SCENE_SCALE);
+  controlConsole.visible = false;
   clearMission();
   sceneManager.resetPlacement();
   placer.onSessionStart(session);
@@ -361,6 +416,10 @@ function onXREnd() {
   desktopOnly.visible = true;
   controls.enabled = true;
   hudEl.style.display = '';
+  sceneManager.worldGroup.scale.setScalar(1);
+  wristMenu.group.scale.setScalar(1);
+  infoCard.group.scale.setScalar(1);
+  controlConsole.visible = false;
   clearMission();
   sceneManager.resetPlacement();
   placer.reset();
@@ -390,7 +449,7 @@ window.addEventListener(
     downY = e.clientY;
     downT = performance.now();
     setNdc(e);
-    if (slingshot.canStart() && _ray.ray.distanceToPoint(slingshot.rocketCenter(_hit)) < 0.05) {
+    if (slingshot.canStart() && _ray.ray.distanceToPoint(slingshot.rocketCenter(_hit)) < 0.1) {
       desktopAiming = true;
       controls.enabled = false;
       slingshot.begin();

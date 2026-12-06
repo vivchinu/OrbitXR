@@ -73,10 +73,22 @@ export class Panel {
   }
 
   /** uv (0..1, v up) → button or null. */
-  hit(uv) {
+  hit(uv, padMm = 4) {
     const x = uv.x * this.wmm;
     const y = (1 - uv.y) * this.hmm;
-    return this.buttons.find((b) => !b.disabled && !b.hidden && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) ?? null;
+    let best = null;
+    let bestD = Infinity;
+    for (const b of this.buttons) {
+      if (b.disabled || b.hidden) continue;
+      // expanded collider around each button; nearest centre wins on overlap
+      if (x < b.x - padMm || x > b.x + b.w + padMm || y < b.y - padMm || y > b.y + b.h + padMm) continue;
+      const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+      if (d < bestD) {
+        best = b;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   press(btn) {

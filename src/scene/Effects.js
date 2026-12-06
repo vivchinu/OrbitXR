@@ -96,27 +96,28 @@ export class Effects {
   }
 
   /** Flame + smoke at a nozzle (world), exhaust direction `dir` (world, unit), `scale` ~ rocket size. */
-  exhaust(p, dir, scale = 1, intensity = 1) {
-    const n = Math.round(3 * intensity);
+  exhaust(p, dir, scale = 1, intensity = 1, { vacuum = false, smokeOnly = false } = {}) {
+    const n = smokeOnly ? 0 : Math.round(3 * intensity);
     for (let k = 0; k < n; k++) {
       const j = 0.25;
       const v = { x: (dir.x + (Math.random() - 0.5) * j) * 0.25 * scale, y: (dir.y + (Math.random() - 0.5) * j) * 0.25 * scale, z: (dir.z + (Math.random() - 0.5) * j) * 0.25 * scale };
-      this.emit(p, v, Math.random() < 0.5 ? 0xffd27a : 0xff7a2a, 0.35 + Math.random() * 0.2, 0.012 * scale, { grow: 0.01 * scale, drag: 1.5 });
+      const col = vacuum ? (Math.random() < 0.5 ? 0xbff6ff : 0xffffff) : Math.random() < 0.5 ? 0xffd27a : 0xff7a2a;
+      this.emit(p, v, col, 0.35 + Math.random() * 0.2, (vacuum ? 0.009 : 0.012) * scale, { grow: 0.01 * scale, drag: 1.5 });
     }
-    if (Math.random() < 0.8 * intensity) {
+    if (!vacuum && Math.random() < 0.8 * intensity) {
       const v = { x: (dir.x + (Math.random() - 0.5) * 0.8) * 0.06 * scale, y: (dir.y + (Math.random() - 0.5) * 0.4) * 0.06 * scale + 0.01 * scale, z: (dir.z + (Math.random() - 0.5) * 0.8) * 0.06 * scale };
       this.emit(p, v, 0x6a6e78, 1.6 + Math.random(), 0.02 * scale, { grow: 0.05 * scale, drag: 0.6 });
     }
   }
 
   /** Celebratory cyan/gold burst. */
-  burst(p, { count = 220, speed = 0.12, colors = [0x22e6ff, 0xffd54a, 0xffffff] } = {}) {
+  burst(p, { count = 220, speed = 0.12, colors = [0x22e6ff, 0xffd54a, 0xffffff], size = 0, life = 0, drag = 1.2 } = {}) {
     for (let k = 0; k < count; k++) {
       const u = Math.random() * 2 - 1;
       const a = Math.random() * Math.PI * 2;
       const r = Math.sqrt(1 - u * u);
       const s = speed * (0.3 + Math.random() * 0.7);
-      this.emit(p, { x: r * Math.cos(a) * s, y: u * s, z: r * Math.sin(a) * s }, colors[k % colors.length], 0.9 + Math.random() * 0.9, 0.006 + Math.random() * 0.006, { drag: 1.2 });
+      this.emit(p, { x: r * Math.cos(a) * s, y: u * s, z: r * Math.sin(a) * s }, colors[k % colors.length], life || 0.9 + Math.random() * 0.9, size || 0.006 + Math.random() * 0.006, { drag, grow: size ? size * 0.6 : 0 });
     }
   }
 

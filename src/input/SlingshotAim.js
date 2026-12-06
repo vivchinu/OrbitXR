@@ -16,9 +16,9 @@ import {
 import { AppState } from '../scene/SceneManager.js';
 import { Panel, UI } from '../ui/Panel.js';
 
-const COMPASS_R = 0.11;
-const MAX_PULL_M = 0.14;
-const GRAB_RADIUS_M = 0.07;
+const COMPASS_R = 0.2;
+const MAX_PULL_M = 0.24;
+const GRAB_RADIUS_M = 0.12;
 const NOTCH_HALF_DEG = 2.5;
 const MIN_ENERGY = 0.05;
 
@@ -138,7 +138,7 @@ export class SlingshotAim {
     });
 
     this.needle = new THREE.Mesh(
-      new THREE.PlaneGeometry(COMPASS_R * 0.95, 0.004).translate(COMPASS_R * 0.475, 0, 0).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(COMPASS_R * 0.95, 0.007).translate(COMPASS_R * 0.475, 0, 0).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x22e6ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     );
     this.needle.position.y = 0.0055;
@@ -148,7 +148,7 @@ export class SlingshotAim {
     // Dotted ascent preview (pad-local)
     this.previewN = 40;
     const pg = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.previewN * 3), 3));
-    this.preview = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.004, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.preview = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.007, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.preview.visible = false;
     this.preview.frustumCulled = false;
     this.root.add(this.preview);
@@ -159,12 +159,13 @@ export class SlingshotAim {
     this.tether.frustumCulled = false;
     this.tether.visible = false;
     scene.add(this.tether);
-    this.tetherGlow = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: 0x7ff6ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.tetherGlow = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0x7ff6ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     this.tetherGlow.visible = false;
     scene.add(this.tetherGlow);
 
     this.readout = new AimReadout();
-    this.readout.group.position.set(0.16, 0.12, 0.02);
+    this.readout.group.position.set(0.3, 0.2, 0.04);
+    this.readout.group.scale.setScalar(1.6);
     this.readout.group.rotation.y = -0.35;
     this.root.add(this.readout.group);
   }
@@ -182,7 +183,7 @@ export class SlingshotAim {
   rocketCenter(out) {
     this.rocket.rocket.getWorldPosition(out);
     _n.set(0, 1, 0).transformDirection(this.smgr.pad.anchor.matrixWorld);
-    return out.addScaledVector(_n, 0.035);
+    return out.addScaledVector(_n, this.rocket.centerHeight);
   }
 
   isNearRocket(p) {
@@ -252,12 +253,12 @@ export class SlingshotAim {
     this.needle.scale.set(0.35 + 0.65 * this.energy, 1, 1);
     // dotted ascent preview: vertical rise then gravity turn toward the azimuth
     const pos = this.preview.geometry.attributes.position;
-    const range = 0.05 + 0.25 * this.energy;
-    const height = 0.08 + 0.2 * this.energy;
+    const range = 0.1 + 0.45 * this.energy;
+    const height = 0.15 + 0.35 * this.energy;
     for (let i = 0; i < this.previewN; i++) {
       const t = i / (this.previewN - 1);
       const horiz = range * t * t;
-      pos.setXYZ(i, Math.sin(azR) * horiz, 0.075 + height * Math.sin((t * Math.PI) / 2), -Math.cos(azR) * horiz);
+      pos.setXYZ(i, Math.sin(azR) * horiz, this.rocket.centerHeight * 2 + height * Math.sin((t * Math.PI) / 2), -Math.cos(azR) * horiz);
     }
     pos.needsUpdate = true;
     // tether
