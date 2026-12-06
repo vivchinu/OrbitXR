@@ -207,6 +207,11 @@ export class SceneManager {
     return this.sm.goTo(state);
   }
 
+  /** Re-scan materials after meshes are added (rocket, GLBs, aim UI). */
+  refreshFaders() {
+    for (const f of Object.values(this.faders)) f.refresh();
+  }
+
   setLineResolution(w, h) {
     this.rings.setResolution(w, h);
   }

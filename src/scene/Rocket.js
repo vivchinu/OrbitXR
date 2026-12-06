@@ -73,6 +73,7 @@ export class Rocket {
       m.rotation.y = Math.PI / 6;
       padAnchor.add(m);
       this.padModel = m;
+      this.onModelLoaded?.();
     });
 
     // Earth-view proxy (small rocket + glow) and payload marker for orbit / docking

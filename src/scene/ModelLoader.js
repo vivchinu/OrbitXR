@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const BASE = (import.meta.env?.BASE_URL ?? '/').replace(//?$/, '/');
+const BASE = (import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/');
 const existsCache = new Map();
 
 /** HEAD-probe a public asset (cached). Vite's SPA fallback serves index.html for misses, so check type. */
 export function assetExists(path, typePrefixes) {
-  const url = BASE + path.replace(/^//, '');
+  const url = BASE + path.replace(/^\//, '');
   if (!existsCache.has(url)) {
     existsCache.set(
       url,

@@ -1,6 +1,6 @@
 # Verification Report — LaunchWindow XR (Part 2: simulation engine)
 
-- **Date:** 2026-12-06T13:27:43.074Z
+- **Date:** 2026-12-06T13:34:07.779Z
 - **Overall:** PASS (68/68)
 - **Command:** `node verify.js` (production modules from `src/sim/index.js`, TLE `public/data/iss_fallback.tle`)
 
