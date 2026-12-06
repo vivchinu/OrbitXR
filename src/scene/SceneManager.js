@@ -68,7 +68,9 @@ class Fader {
         if (seen.has(m)) continue;
         seen.add(m);
         const u = m.uniforms?.uOpacity;
-        this.entries.push({ m, u, base: u ? u.value : m.opacity, transparent: m.transparent });
+        // Remember the authored opacity once, so a re-scan while faded never captures a faded value.
+        m.userData.fadeBase ??= { base: u ? u.value : m.opacity, transparent: m.transparent };
+        this.entries.push({ m, u, ...m.userData.fadeBase });
       }
     });
     const w = this.w;
