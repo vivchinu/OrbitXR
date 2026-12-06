@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.verify-active
+.DS_Store
+.env*
